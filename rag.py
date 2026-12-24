@@ -4,13 +4,14 @@ from pathlib import Path
 import faiss
 import numpy as np
 import streamlit as st
-from groq import Groq
+from groq import Groq, NotFoundError, RateLimitError
 from sentence_transformers import SentenceTransformer
 
 # Configuration
 BASE_DIR = Path(__file__).parent
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-GROQ_MODEL = "openai/gpt-oss-120b"
+# Tried in order. Both are OpenAI open-weight models hosted by Groq.
+GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 TOP_K = 4
 SIMILARITY_THRESHOLD = 0.30
 INDEX_PATH = BASE_DIR / "index.faiss"
@@ -86,16 +87,23 @@ def generate_answer(question, retrieved_chunks, api_key):
         "Answer the question using only the context."
     )
 
-    response = Groq(api_key=api_key).chat.completions.create(
-        model=GROQ_MODEL,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-        temperature=TEMPERATURE,
-        max_completion_tokens=MAX_ANSWER_TOKENS,
-        reasoning_effort="low",
-    )
+    client = Groq(api_key=api_key)
+    for position, model_name in enumerate(GROQ_MODELS):
+        try:
+            response = client.chat.completions.create(
+                model=model_name,
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=TEMPERATURE,
+                max_completion_tokens=MAX_ANSWER_TOKENS,
+                reasoning_effort="low",
+            )
+            break
+        except (RateLimitError, NotFoundError):
+            if position == len(GROQ_MODELS) - 1:
+                raise
 
     answer = (response.choices[0].message.content or "").strip()
     if not answer:
