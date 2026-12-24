@@ -1,5 +1,9 @@
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 streamlit==1.66.0
 groq==0.31.0
 sentence-transformers==5.2.2
 faiss-cpu==1.13.2
 numpy==2.2.6
+torch==2.6.0+cpu
