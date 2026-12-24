@@ -26,6 +26,13 @@ INDEX_PATH = BASE_DIR / "index.faiss"
 
 CHUNKS_PATH = BASE_DIR / "chunks.json"
 
+[theme]
+base = "light"
+primaryColor = "#7C5CBF"
+backgroundColor = "#F8F8FC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#25243A"
+
 # Answer settings
 MAX_ANSWER_TOKENS = 700
 TEMPERATURE = 0
