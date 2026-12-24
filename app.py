@@ -1,502 +1,242 @@
+import html
+
 import streamlit as st
 
-from rag import (
-    load_vector_database,
-    ask_question
-)
-
-# ----------------------------------
-# PAGE CONFIGURATION
-# ----------------------------------
+from rag import ask_question, load_vector_database
 
 st.set_page_config(
-
     page_title="ZARPOSH AI Assistant",
-
-    page_icon="💎",
-
+    page_icon=":material/diamond:",
     layout="wide",
-
-    initial_sidebar_state="expanded"
-
+    initial_sidebar_state="auto",
 )
 
-# ----------------------------------
-# CUSTOM CSS
-# ----------------------------------
+# ---------------- Icons (inline SVG for custom HTML) ----------------
+PATHS = {
+    "gem": '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l3-6M12 21l4-12-3-6"/>',
+    "shield": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    "file": '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+}
 
-st.markdown("""
+
+def icon(name, size=20):
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
+        f'stroke-linejoin="round">{PATHS[name]}</svg>'
+    )
+
+
+# ---------------- Styling ----------------
+st.markdown(
+    """
 <style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
 
-@import url(
-'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap'
-);
-
-html, body, [class*="css"] {
-
+.stApp, .stApp p, .stApp h1, .stApp h2, .stApp h3, .stApp button, .stApp textarea {
     font-family: 'DM Sans', sans-serif;
-
 }
+.block-container { max-width: 880px; padding-top: 3.5rem; }
+section[data-testid="stSidebar"] { background: #fff; border-right: 1px solid #ECECF3; }
 
-.stApp {
-
-    background: #F8F8FC;
-
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark {
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+    color: #fff; background: linear-gradient(135deg, #9875CA, #5F4B83);
 }
-
-section[data-testid="stSidebar"] {
-
-    background: #FFFFFF;
-
-    border-right: 1px solid #ECECF3;
-
-}
-
-.main-title {
-
-    font-size: 35px;
-
-    font-weight: 700;
-
-    color: #25243A;
-
-    letter-spacing: -1.5px;
-
-}
-
-.subtitle {
-
-    color: #85849A;
-
-    font-size: 15px;
-
-    margin-bottom: 25px;
-
-}
-
-.brand-logo {
-
-    font-size: 25px;
-
-    font-weight: 700;
-
-    color: #9875CA;
-
-    letter-spacing: 2px;
-
-}
+.brand-name { font-size: 20px; font-weight: 700; letter-spacing: 3px; color: #3B2F55; }
+.brand-sub { font-size: 11px; letter-spacing: 1.5px; color: #9290A3; }
 
 .status-card {
-
-    background: #F1ECFA;
-
-    padding: 15px;
-
-    border-radius: 14px;
-
-    margin-top: 15px;
-
-    color: #5F4B83;
-
-    font-size: 13px;
-
+    display: flex; gap: 10px; align-items: center; background: #F1ECFA;
+    color: #5F4B83; border-radius: 14px; padding: 14px; font-size: 13px;
 }
 
-.question-card {
-
-    background: white;
-
-    border: 1px solid #ECECF3;
-
-    border-radius: 15px;
-
-    padding: 15px;
-
+.hero {
+    background: linear-gradient(135deg, #3B2F55, #7C5CBF); color: #fff;
+    border-radius: 22px; padding: 30px; margin-bottom: 24px;
+    box-shadow: 0 14px 34px rgba(95, 75, 131, .22);
 }
-
-div[data-testid="stChatMessage"] {
-
-    background: white;
-
-    border: 1px solid #ECECF3;
-
-    border-radius: 16px;
-
-    padding: 15px;
-
-    margin-bottom: 12px;
-
-}
+.hero-title { font-size: clamp(24px, 4vw, 34px); font-weight: 700; margin: 8px 0 4px; }
+.hero-sub { font-size: 15px; opacity: .85; }
 
 .stButton > button {
-
-    border-radius: 12px;
-
-    border: 1px solid #E5E0F0;
-
-    background: white;
-
-    color: #55446E;
-
-    font-weight: 600;
-
-    min-height: 42px;
-
-    transition: 0.2s;
-
+    border-radius: 14px; border: 1px solid #E5E0F0; background: #fff; color: #55446E;
+    min-height: 52px; font-weight: 600; transition: all .2s ease;
 }
-
 .stButton > button:hover {
-
-    background: #F1ECFA;
-
-    border-color: #A88BD2;
-
-    color: #5C408B;
-
+    border-color: #9875CA; background: #F1ECFA; color: #4B3575;
+    transform: translateY(-2px); box-shadow: 0 8px 18px rgba(95, 75, 131, .12);
 }
 
-.stChatInput textarea {
-
-    border-radius: 15px;
-
+/* Chat bubbles */
+div[class*="st-key-bubble_"] [data-testid="stChatMessage"] {
+    background: #fff; border: 1px solid #ECECF3; border-radius: 18px 18px 18px 4px;
+    padding: 14px 16px;
+}
+div[class*="st-key-bubble_user"] [data-testid="stChatMessage"] {
+    flex-direction: row-reverse; width: fit-content; max-width: 80%; margin-left: auto;
+    background: #EFE9FA; border-color: #E2D8F5; border-radius: 18px 18px 4px 18px;
 }
 
-.source-box {
-
-    background: #F4F1FA;
-
-    border-left: 3px solid #9875CA;
-
-    border-radius: 8px;
-
-    padding: 12px;
-
-    margin-top: 10px;
-
-    font-size: 13px;
-
-    color: #5E5870;
-
+.source {
+    display: inline-flex; align-items: center; gap: 8px; margin: 4px 6px 0 0;
+    background: #F4F1FA; border: 1px solid #E2D8F5; border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; color: #5E5870;
 }
 
-.small-text {
-
-    color: #9290A3;
-
-    font-size: 12px;
-
+@media (max-width: 640px) {
+    .hero { padding: 22px; }
+    div[class*="st-key-bubble_user"] [data-testid="stChatMessage"] { max-width: 95%; }
 }
-
 </style>
-""", unsafe_allow_html=True)
-
-# ----------------------------------
-# SIDEBAR
-# ----------------------------------
-
-with st.sidebar:
-
-    st.markdown(
-        '<div class="brand-logo">✦ ZARPOSH</div>',
-        unsafe_allow_html=True
-    )
-
-    st.caption("AI POLICY ASSISTANT")
-
-    st.divider()
-
-    st.markdown("### ✨ Your assistant")
-
-    st.write(
-        "Ask questions about our official brand policies."
-    )
-
-    st.markdown(
-        """
-        <div class="status-card">
-        ● AI Policy Assistant<br>
-        Answers grounded in your PDF documents
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.divider()
-
-    st.markdown("### 📚 Knowledge base")
-
-    st.write("Six sample policy categories")
-
-    st.caption("• Orders and payments")
-    st.caption("• Shipping and delivery")
-    st.caption("• Returns and exchanges")
-    st.caption("• Warranty and repairs")
-    st.caption("• Customer privacy")
-    st.caption("• Customer support")
-
-    st.divider()
-
-    if st.button(
-        "🗑️ Clear conversation",
-        use_container_width=True
-    ):
-
-        st.session_state.messages = []
-
-        st.rerun()
-
-    st.markdown("---")
-
-    st.caption("Powered by Groq + FAISS + Streamlit")
-
-    st.caption("ZARPOSH JEWELLERS © 2026")
-
-# ----------------------------------
-# MAIN HEADER
-# ----------------------------------
-
-st.markdown(
-    '<div class="main-title">How can I help you today? ✨</div>',
-    unsafe_allow_html=True
+""",
+    unsafe_allow_html=True,
 )
 
-st.markdown(
-    '<div class="subtitle">Your personal brand policy assistant. '
-    'Ask anything about orders, delivery, returns and more.</div>',
-    unsafe_allow_html=True
-)
+AVATARS = {"user": ":material/person:", "assistant": ":material/diamond:"}
 
-# ----------------------------------
-# API KEY VALIDATION
-# ----------------------------------
+SUGGESTIONS = [
+    (":material/local_shipping:", "How many days does delivery take?"),
+    (":material/assignment_return:", "What is the return policy?"),
+    (":material/verified_user:", "How long is the warranty?"),
+    (":material/support_agent:", "What are your customer support hours?"),
+]
 
-try:
+CATEGORIES = [
+    (":material/payments:", "Orders and payments"),
+    (":material/local_shipping:", "Shipping and delivery"),
+    (":material/assignment_return:", "Returns and exchanges"),
+    (":material/build:", "Warranty and repairs"),
+    (":material/lock:", "Customer privacy"),
+    (":material/support_agent:", "Customer support"),
+]
 
-    api_key = st.secrets["GROQ_API_KEY"]
+st.session_state.setdefault("messages", [])
 
-    if not api_key:
 
-        st.error(
-            "GROQ_API_KEY is empty. Add your API key to Streamlit Secrets."
-        )
-
-        st.stop()
-
-except Exception:
-
-    st.error(
-        "Groq API key is missing. "
-        "Please add GROQ_API_KEY in Streamlit Secrets."
-    )
-
-    st.stop()
-
-# ----------------------------------
-# LOAD DATABASE
-# ----------------------------------
-
-try:
-
-    index, chunks = load_vector_database()
-
-except FileNotFoundError as error:
-
-    st.error(f"Missing application files: {error}")
-
-    st.info(
-        "Make sure index.faiss and chunks.json "
-        "are present in the project directory."
-    )
-
-    st.stop()
-
-except Exception as error:
-
-    st.error(
-        f"Could not load the knowledge base: {error}"
-    )
-
-    st.stop()
-
-# ----------------------------------
-# SESSION STATE
-# ----------------------------------
-
-if "messages" not in st.session_state:
-
+def clear_chat():
     st.session_state.messages = []
 
-# ----------------------------------
-# SUGGESTED QUESTIONS
-# ----------------------------------
 
-if not st.session_state.messages:
+def queue_question(question):
+    st.session_state.pending_question = question
 
-    st.markdown("### 💬 Suggested questions")
 
-    questions = [
+def show_sources(sources):
+    if not sources:
+        return
+    unique = {(s["file_name"], s["page_number"]) for s in sources}
+    chips = "".join(
+        f'<span class="source">{icon("file", 14)}'
+        f"{html.escape(str(name))}, page {html.escape(str(page))}</span>"
+        for name, page in sorted(unique, key=str)
+    )
+    with st.expander(f"Sources ({len(unique)})", icon=":material/menu_book:"):
+        st.markdown(chips, unsafe_allow_html=True)
 
-        "How many days does delivery take?",
 
-        "What is the return policy?",
+def show_message(number, message):
+    role = message["role"]
+    with st.container(key=f"bubble_{role}_{number}"):
+        with st.chat_message(role, avatar=AVATARS[role]):
+            st.markdown(message["content"])
+            show_sources(message.get("sources"))
 
-        "How long is the warranty?",
 
-        "What are your customer support hours?"
+# ---------------- Sidebar ----------------
+with st.sidebar:
+    st.markdown(
+        f'<div class="brand"><div class="brand-mark">{icon("gem", 24)}</div>'
+        '<div><div class="brand-name">ZARPOSH</div>'
+        '<div class="brand-sub">AI POLICY ASSISTANT</div></div></div>',
+        unsafe_allow_html=True,
+    )
+    st.divider()
+    st.markdown(
+        f'<div class="status-card">{icon("shield", 26)}'
+        "<span>Answers are based on our official policy documents</span></div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown("#### Knowledge base")
+    for category_icon, label in CATEGORIES:
+        st.markdown(f"{category_icon} {label}")
+    st.divider()
+    st.button(
+        "Clear chat",
+        icon=":material/delete:",
+        width="stretch",
+        on_click=clear_chat,
+    )
+    st.caption("Powered by Groq, FAISS and Streamlit")
+    st.caption("ZARPOSH JEWELLERS © 2026")
 
-    ]
-
-    columns = st.columns(2)
-
-    for i, question in enumerate(questions):
-
-        with columns[i % 2]:
-
-            if st.button(
-                question,
-                key=f"suggestion_{i}",
-                use_container_width=True
-            ):
-
-                st.session_state.pending_question = question
-
-                st.rerun()
-
-# ----------------------------------
-# DISPLAY CHAT HISTORY
-# ----------------------------------
-
-for message in st.session_state.messages:
-
-    with st.chat_message(message["role"]):
-
-        st.markdown(message["content"])
-
-        if message["role"] == "assistant":
-
-            sources = message.get("sources", [])
-
-            if sources:
-
-                st.markdown("**📚 Sources**")
-
-                unique_sources = {}
-
-                for source in sources:
-
-                    key = (
-                        source["file_name"],
-                        source["page_number"]
-                    )
-
-                    unique_sources[key] = source
-
-                for source in unique_sources.values():
-
-                    st.markdown(
-                        f"""
-                        <div class="source-box">
-                        📄 <b>{source['file_name']}</b><br>
-                        📍 Page {source['page_number']}
-                        </div>
-                        """,
-                        unsafe_allow_html=True
-                    )
-
-# ----------------------------------
-# QUESTION INPUT
-# ----------------------------------
-
-prompt = st.chat_input(
-    "Ask about your brand policies..."
+# ---------------- Header ----------------
+st.markdown(
+    f'<div class="hero">{icon("gem", 34)}'
+    '<div class="hero-title">How can I help you today?</div>'
+    '<div class="hero-sub">Ask about orders, delivery, returns, warranty and more.</div></div>',
+    unsafe_allow_html=True,
 )
 
-if "pending_question" in st.session_state:
 
-    prompt = st.session_state.pop(
-        "pending_question"
+# ---------------- API key and knowledge base ----------------
+def get_api_key():
+    try:
+        return str(st.secrets["GROQ_API_KEY"]).strip()
+    except (KeyError, FileNotFoundError):
+        return ""
+
+
+api_key = get_api_key()
+if not api_key:
+    st.error(
+        "Groq API key is missing. Add GROQ_API_KEY in Streamlit Secrets.",
+        icon=":material/key:",
     )
+    st.stop()
 
-# ----------------------------------
-# GENERATE RESPONSE
-# ----------------------------------
+try:
+    index, chunks = load_vector_database()
+except FileNotFoundError as error:
+    st.error(f"Missing application files: {error}", icon=":material/folder_off:")
+    st.info("Keep index.faiss and chunks.json where rag.py expects them.", icon=":material/info:")
+    st.stop()
+except Exception as error:
+    st.error(f"Could not load the knowledge base: {error}", icon=":material/error:")
+    st.stop()
+
+# ---------------- Chat ----------------
+typed = st.chat_input("Ask about your brand policies...")
+prompt = st.session_state.pop("pending_question", None) or typed
+
+if not st.session_state.messages and not prompt:
+    st.markdown("#### Suggested questions")
+    columns = st.columns(2)
+    for i, (question_icon, question) in enumerate(SUGGESTIONS):
+        columns[i % 2].button(
+            question,
+            icon=question_icon,
+            key=f"suggestion_{i}",
+            width="stretch",
+            on_click=queue_question,
+            args=(question,),
+        )
+
+for number, message in enumerate(st.session_state.messages):
+    show_message(number, message)
 
 if prompt:
+    user_message = {"role": "user", "content": prompt}
+    st.session_state.messages.append(user_message)
+    show_message(len(st.session_state.messages) - 1, user_message)
 
-    st.session_state.messages.append({
-
-        "role": "user",
-
-        "content": prompt
-
-    })
-
-    with st.chat_message("user"):
-
-        st.markdown(prompt)
-
-    with st.chat_message("assistant"):
-
-        with st.spinner(
-            "Searching your policy documents..."
-        ):
-
-            try:
-
-                answer, sources = ask_question(
-
-                    prompt,
-
-                    api_key,
-
-                    index,
-
-                    chunks
-
-                )
-
-                st.markdown(answer)
-
-                if sources:
-
-                    st.markdown("**📚 Sources**")
-
-                    unique_sources = {}
-
-                    for source in sources:
-
-                        key = (
-                            source["file_name"],
-                            source["page_number"]
-                        )
-
-                        unique_sources[key] = source
-
-                    for source in unique_sources.values():
-
-                        st.markdown(
-                            f"""
-                            <div class="source-box">
-                            📄 <b>{source['file_name']}</b><br>
-                            📍 Page {source['page_number']}
-                            </div>
-                            """,
-                            unsafe_allow_html=True
-                        )
-
-                st.session_state.messages.append({
-
-                    "role": "assistant",
-
-                    "content": answer,
-
-                    "sources": sources
-
-                })
-
-            except Exception as error:
-
-                st.error(
-                    f"Something went wrong: {error}"
-                )
+    try:
+        with st.spinner("Searching your policy documents..."):
+            answer, sources = ask_question(prompt, api_key, index, chunks)
+    except Exception as error:
+        st.error(f"Something went wrong: {error}", icon=":material/error:")
+    else:
+        reply = {"role": "assistant", "content": answer, "sources": sources}
+        st.session_state.messages.append(reply)
+        show_message(len(st.session_state.messages) - 1, reply)
