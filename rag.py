@@ -72,4 +72,3 @@ Your entire answer must be grounded in the supplied context."""
 
 def ask_question(question, api_key, index, chunks):
     retrieved = retrieve_documents(question, index, chunks)
-    return generate_answer(question, retrieved, api_key)
