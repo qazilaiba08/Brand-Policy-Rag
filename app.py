@@ -236,6 +236,7 @@ if prompt:
             answer, sources = ask_question(prompt, api_key, index, chunks)
     except Exception as error:
         st.error(f"Something went wrong: {error}", icon=":material/error:")
+        st.exception(error)  # temporary, for debugging
     else:
         reply = {"role": "assistant", "content": answer, "sources": sources}
         st.session_state.messages.append(reply)
