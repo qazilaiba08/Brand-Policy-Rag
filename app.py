@@ -4,10 +4,6 @@ import streamlit as st
 
 from rag import ask_question, load_vector_database
 
- import inspect
-        st.write(inspect.getsourcefile(ask_question))
-        st.code(inspect.getsource(ask_question))
-
 st.set_page_config(
     page_title="ZARPOSH AI Assistant",
     page_icon=":material/diamond:",
