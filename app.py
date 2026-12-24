@@ -233,15 +233,9 @@ if prompt:
 
     try:
         with st.spinner("Searching your policy documents..."):
-             answer, sources = generate_answer(
-        question,
-        retrieved,
-        api_key
-    )
-    return answer, sources
+            answer, sources = ask_question(prompt, api_key, index, chunks)
     except Exception as error:
         st.error(f"Something went wrong: {error}", icon=":material/error:")
-        st.exception(error)  # temporary, for debugging
     else:
         reply = {"role": "assistant", "content": answer, "sources": sources}
         st.session_state.messages.append(reply)
