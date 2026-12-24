@@ -4,6 +4,10 @@ import streamlit as st
 
 from rag import ask_question, load_vector_database
 
+ import inspect
+        st.write(inspect.getsourcefile(ask_question))
+        st.code(inspect.getsource(ask_question))
+
 st.set_page_config(
     page_title="ZARPOSH AI Assistant",
     page_icon=":material/diamond:",
@@ -233,7 +237,12 @@ if prompt:
 
     try:
         with st.spinner("Searching your policy documents..."):
-            answer, sources = ask_question(prompt, api_key, index, chunks)
+             answer, sources = generate_answer(
+        question,
+        retrieved,
+        api_key
+    )
+    return answer, sources
     except Exception as error:
         st.error(f"Something went wrong: {error}", icon=":material/error:")
         st.exception(error)  # temporary, for debugging
